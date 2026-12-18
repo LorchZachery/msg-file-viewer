@@ -92,12 +92,17 @@ class TextPDF:
                 if cur:
                     lines.append(cur)
                 cur = ""
-                while _width(word, size, bold) > width:  # a long URL or token: hard-break it
-                    cut = len(word)
-                    while cut > 1 and _width(word[:cut], size, bold) > width:
-                        cut = max(1, int(cut * 0.8))
-                    lines.append(word[:cut])
-                    word = word[cut:]
+                if _width(word, size, bold) > width:  # a long URL or token: hard-break it
+                    # start each cut near one line's worth (2x the average), so a huge token costs O(n), not O(n^2)
+                    guess = max(8, int(2 * width / max(_width("abcdefghij", size, bold) / 10, 0.1)))
+                    while True:
+                        cut = min(len(word), guess)
+                        while cut > 1 and _width(word[:cut], size, bold) > width:
+                            cut = max(1, int(cut * 0.8))
+                        if cut >= len(word):
+                            break
+                        lines.append(word[:cut])
+                        word = word[cut:]
                 cur = word
             lines.append(cur)
         return lines

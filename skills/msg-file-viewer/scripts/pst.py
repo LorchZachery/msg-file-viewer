@@ -99,6 +99,7 @@ class PstFile:
         self.size = size
         self.blocks = {}
         self.nodes = {}
+        self._seen_pages = set()
         self._load_bt(self.bbt, is_nbt=False, depth=0)
         self._load_bt(self.nbt, is_nbt=True, depth=0)
         if not self.nodes:
@@ -107,9 +108,11 @@ class PstFile:
 
     # ------------------------------------------------------------------ NDB layer
     def _load_bt(self, ib, is_nbt, depth):
-        if depth > 32 or ib <= 0 or ib + self.page > self.size:
+        if depth > 32 or ib <= 0 or ib + self.page > self.size or ib in self._seen_pages:
+            # a damaged index page can point back at itself or a parent: visit each page once
             self.warnings.append("Part of the file's index is damaged; some items may be missing.")
             return
+        self._seen_pages.add(ib)
         m, page = self.m, self.page
         if page == 4096:
             c_ent, _max = struct.unpack_from("<HH", m, ib + 4056)

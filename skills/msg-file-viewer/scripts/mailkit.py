@@ -23,7 +23,6 @@ from html.parser import HTMLParser
 
 import outlook as ol
 
-VERSION = "1.0.0"
 INLINE_IMAGE_MAX = 100 * 1024  # inline images bigger than this are treated as real photos
 
 # A "From " separator line: "From <sender> <weekday> <month> <day> <hh:mm[:ss]> [zone] <year>".
@@ -624,7 +623,7 @@ class Mail:
 
     __slots__ = ("num", "source", "from_", "to", "cc", "bcc", "reply_to", "subject", "date", "date_source",
                  "message_id", "in_reply_to", "references", "labels", "gm_thread", "text", "had_html",
-                 "attachments", "size", "_att_parts", "thread", "headers_raw", "list_id", "item_type")
+                 "attachments", "size", "_att_parts", "thread", "list_id", "item_type")
 
     def as_dict(self, body_limit=None):
         body = self.text if body_limit is None or len(self.text) <= body_limit else self.text[:body_limit]

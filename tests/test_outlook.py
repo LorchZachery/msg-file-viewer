@@ -549,3 +549,47 @@ class RealInputFindings(unittest.TestCase):
         ms = {m.subject: m for m in mails("cyclic.pst")}
         self.assertEqual(mk.attachment_bytes(ms["Quarterly numbers"], 0), PDF * 100)
         self.assertEqual(ms["Quarterly numbers"].from_, [("Avery Quinn", "avery@example.com")])
+
+
+class PonytailFindings(unittest.TestCase):
+    """Regression tests for the ponytail review and audit (2026-12-18)."""
+
+    def test_attachment_with_unused_content_id_is_a_real_attachment(self):
+        photo = b"\xff\xd8\xff\xe0" + b"x" * 50000
+        props = {0x001A: "IPM.Note", 0x0037: "Photos", 0x0C1A: "Sam Rivera", 0x5D01: "sam@example.org",
+                 0x1000: "Two photos."}
+        atts = [{"props": {0x3707: "photo.jpg", 0x370E: "image/jpeg", 0x3712: "photo1@example"}, "data": photo},
+                {"props": {0x3707: "logo.png", 0x370E: "image/png", 0x3712: "logo@example",
+                           0x7FFE: ("bool", True)}, "data": PNG}]
+        with open(path("cid-photo.msg"), "wb") as f:
+            f.write(w.write_ole(w.msg_streams(props, (), atts)))
+        m = mails("cid-photo.msg")[0]
+        by = {a["name"]: a for a in m.attachments}
+        self.assertFalse(by["photo.jpg"]["inline"])
+        self.assertTrue(by["logo.png"]["inline"])
+
+    def test_index_page_pointing_at_itself_does_not_hang(self):
+        data = bytearray(open(path("backup.pst"), "rb").read())
+        store = pst.PstFile(path("backup.pst"))
+        root = store.nbt
+        # make the NBT root an internal page whose single entry points back at itself
+        struct.pack_into("<QQQ", data, root, 0, 0, root)
+        data[root + 488], data[root + 490], data[root + 491] = 1, 24, 1
+        open(path("loop.pst"), "wb").write(bytes(data))
+        import time
+        t = time.time()
+        try:
+            pst.PstFile(path("loop.pst"))
+        except pst.PstError:
+            pass
+        self.assertLess(time.time() - t, 5)
+
+    def test_builtin_pdf_wraps_huge_tokens_fast(self):
+        import time
+        import minipdf
+        doc = minipdf.TextPDF()
+        token = "a" * 200000
+        t = time.time()
+        lines = doc._wrap(token, 10, False, 400)
+        self.assertLess(time.time() - t, 5)
+        self.assertEqual("".join(lines), token)

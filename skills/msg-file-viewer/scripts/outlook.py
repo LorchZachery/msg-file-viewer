@@ -826,10 +826,12 @@ def attachment_from_props(a, data=None, message=None):
     elif message is not None and name.lower().endswith(".msg"):
         name = name[:-4] + ".eml"
     cid = a.str(PR_ATTACH_CONTENT_ID).strip().strip("<>")
+    # Inline only when Outlook marks it so (hidden, or ATT_MHTML_REF); a content ID alone isn't enough,
+    # or real photos that happen to carry one would be dropped as "inline images".
     hidden = bool(a.int(PR_ATTACHMENT_HIDDEN, 0))
     flags = a.int(PR_ATTACH_FLAGS, 0) or 0
     return {"name": name or "attachment.bin", "type": a.str(PR_ATTACH_MIME_TAG), "data": data,
-            "content_id": cid, "inline": bool(cid) and (hidden or bool(flags & 4) or True), "message": message}
+            "content_id": cid, "inline": bool(cid) and (hidden or bool(flags & 4)), "message": message}
 
 
 # ============================================================================ .msg
@@ -1142,12 +1144,7 @@ def _olm_folder(name):
     if i < 0:
         return ""
     rest = name[i + len("com.microsoft.__Messages/"):]
-    folder = rest.rsplit("/", 1)[0] if "/" in rest else ""
-    acct = ""
-    j = name.find("Accounts/")
-    if j >= 0:
-        acct = name[j + 9:].split("/", 1)[0]
-    return folder, acct
+    return rest.rsplit("/", 1)[0] if "/" in rest else ""
 
 
 def _olm_time(s):
@@ -1209,7 +1206,7 @@ def olm_message(zf, name):
             atts.append({"name": "invite.ics", "type": "text/calendar", "data": zf.read(meeting)})
         except KeyError:
             missing += 1
-    folder, acct = _olm_folder(name)
+    folder = _olm_folder(name)
     d = {
         "subject": txt("OPFMessageCopySubject"), "from": frm[0] if frm else "",
         "to": _olm_addrs(em.find("OPFMessageCopyToAddresses")), "cc": _olm_addrs(em.find("OPFMessageCopyCCAddresses")),
