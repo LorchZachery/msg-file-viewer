@@ -118,6 +118,21 @@ This uses the open-source [`skills`](https://github.com/vercel-labs/skills) inst
 
 Cloud chat apps have upload size limits, so for a multi-gigabyte .pst use a local agent (Claude Code, Codex, Cursor, Gemini CLI) or run the scripts yourself.
 
+### Remote MCP server: ChatGPT, Claude and other apps, nothing to install
+
+The same scripts also run as a free remote MCP server. No account, no sign-in:
+
+```text
+https://msg-mcp.lorchlabs.com/mcp
+```
+
+- **ChatGPT**: open **Plugins**, choose **+**, then **Add custom MCP server**, paste the URL and pick **No authentication**.
+- **Claude**: **Customize > Connectors > Add custom connector**, paste the URL, choose **No sign-in**.
+- **Claude Code**: `claude mcp add --transport http msg-file-viewer https://msg-mcp.lorchlabs.com/mcp`
+- **Codex**: `codex mcp add msg-file-viewer --url https://msg-mcp.lorchlabs.com/mcp`
+
+Files are processed in memory and deleted when the tool finishes. Setup for VS Code, Cursor and other clients: [lorchlabs.com/mcp](https://lorchlabs.com/mcp).
+
 ### Manual install
 
 Copy the `skills/msg-file-viewer` folder into your agent's skills folder (for example `~/.claude/skills/` for Claude Code).
