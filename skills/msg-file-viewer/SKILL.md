@@ -5,7 +5,7 @@ license: MIT
 compatibility: Python 3.9+ standard library. Works offline; no Outlook, no account, no upload. PDFs use Chrome, Edge or Chromium if installed, else a built-in writer.
 metadata:
   author: Lorch Labs LLC
-  version: "1.0.0"
+  version: "1.0.1"
 ---
 
 # MSG File Viewer

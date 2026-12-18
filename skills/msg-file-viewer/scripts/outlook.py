@@ -24,12 +24,12 @@ from email.parser import HeaderParser
 from email.utils import format_datetime, formataddr
 from email import encoders
 
-OLE_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
-TNEF_MAGIC = b"\x78\x9f\x3e\x22"
+OLE_MAGIC = bytes.fromhex("d0cf11e0a1b11ae1")
+TNEF_MAGIC = bytes.fromhex("789f3e22")
 
 
-SNIFF = [(b"\x89PNG", "a PNG image"), (b"\xff\xd8\xff", "a JPEG image"), (b"%PDF", "a PDF"),
-         (b"PK\x03\x04", "a zip-based file (for example .docx, .xlsx or .zip)"), (b"GIF8", "a GIF image"),
+SNIFF = [(bytes.fromhex("89") + b"PNG", "a PNG image"), (bytes.fromhex("ffd8ff"), "a JPEG image"), (b"%PDF", "a PDF"),
+         (b"PK" + bytes.fromhex("0304"), "a zip-based file (for example .docx, .xlsx or .zip)"), (b"GIF8", "a GIF image"),
          (b"{\\rtf", "an RTF document"), (b"version https://git-lfs", "a Git LFS pointer, not the real file"),
          (b"<!DOCTYPE html", "a web page"), (b"<html", "a web page")]
 

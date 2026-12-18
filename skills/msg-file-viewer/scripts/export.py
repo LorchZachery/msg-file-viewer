@@ -83,7 +83,7 @@ def get_tz(name):
         return ZoneInfo(name)
     except Exception:
         raise mk.InputError(f"Unknown time zone {name!r}. Use a name like America/New_York or Europe/London "
-                            "(on Windows, `pip install tzdata` may be needed).")
+                            "(on Windows, add the tzdata package from PyPI).")
 
 
 def show_date(m, tz):
@@ -387,7 +387,7 @@ def run(args, spool):
 
     if "threads" in args.parts:
         os.makedirs(os.path.join(out, "threads"), exist_ok=True)
-        links_from_threads = {k: "../" + rel_url(v) for k, v in att_links.items()}
+        links_from_threads = {k: os.pardir + "/" + rel_url(v) for k, v in att_links.items()}
         for rel, title, msgs in printable:
             if args.print_mode == "single":
                 blocks = [msg_block_html(m, tz, links_from_threads) for m in msgs]
@@ -419,9 +419,9 @@ def run(args, spool):
             engine = "browser" if browser else "builtin"
         made = failed = 0
         unprintable = embedded = 0
-        tmpdir = None
+        tmpdir = None  # a TemporaryDirectory, cleaned up below
         if engine == "browser" and "threads" not in args.parts:
-            tmpdir = tempfile.mkdtemp(prefix="msg-file-viewer-")
+            tmpdir = tempfile.TemporaryDirectory(prefix="msg-file-viewer-")
         if engine == "browser" and len(printable) > 300:
             warnings.append(f"Printing {len(printable):,} PDFs with the browser takes about a second each. Use filters or --print-mode single to make fewer.")
         for rel, title, msgs in printable:
@@ -429,7 +429,7 @@ def run(args, spool):
             if engine == "browser":
                 src = os.path.join(out, rel)
                 if tmpdir:
-                    src = os.path.join(tmpdir, os.path.basename(rel))
+                    src = os.path.join(tmpdir.name, os.path.basename(rel))
                     blocks = [msg_block_html(m, tz, {}, show_subject=(m.subject != title)) for m in msgs]
                     with open(src, "w", encoding="utf-8") as f:
                         f.write(page_html(title, thread_meta(msgs, tz), blocks))
@@ -449,7 +449,7 @@ def run(args, spool):
             embedded += len(pdf.files)
             made += 1
         if tmpdir:
-            shutil.rmtree(tmpdir, ignore_errors=True)
+            tmpdir.cleanup()
         pdf_engine_used = "browser (" + os.path.basename(browser) + ")" if engine == "browser" else "built-in"
         if failed and engine == "browser":
             warnings.append(f"The browser failed on {failed} file(s); those PDFs were made with the built-in writer.")

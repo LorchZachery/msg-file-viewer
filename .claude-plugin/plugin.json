@@ -1,6 +1,6 @@
 {
   "name": "msg-file-viewer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Outlook file viewer and converter: open .msg, winmail.dat, .olm and .pst/.ost files without Outlook as a searchable offline email viewer, convert MSG to PDF, export Outlook emails to Excel/CSV, extract attachments. Tested Python scripts, no upload.",
   "author": {
     "name": "Lorch Labs LLC",
