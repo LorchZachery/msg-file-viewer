@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>{{TITLE}} · email viewer</title>
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--mut:#5f6368;--line:#e3e3e3;--sel:#e8f0fe;--acc:#0b57d0;--chip:#eef1f4;--side:#f7f8fa}
+@media (prefers-color-scheme:dark){:root{--bg:#16181c;--fg:#e8eaed;--mut:#9aa0a6;--line:#2c2f34;--sel:#1f3350;--acc:#8ab4f8;--chip:#262a30;--side:#1b1e22}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans",Helvetica,Arial,sans-serif;background:var(--bg);color:var(--fg);display:flex;flex-direction:column}
+header{display:flex;gap:12px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:16px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:30vw}
+#q{flex:1;min-width:220px;font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:20px;background:var(--side);color:var(--fg)}
+#q:focus{outline:2px solid var(--acc);outline-offset:-1px}
+.stats{color:var(--mut);font-size:12px}
+select,button{font:inherit;color:var(--fg);background:var(--side);border:1px solid var(--line);border-radius:6px;padding:5px 8px;cursor:pointer}
+main{flex:1;display:grid;grid-template-columns:200px minmax(280px,420px) 1fr;min-height:0}
+nav{border-right:1px solid var(--line);overflow:auto;padding:10px 0;background:var(--side)}
+nav h2{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:12px 14px 4px}
+nav a{display:flex;justify-content:space-between;gap:6px;padding:3px 14px;color:var(--fg);text-decoration:none;font-size:13px;cursor:pointer}
+nav a:hover,nav a.on{background:var(--sel)}
+nav a span:last-child{color:var(--mut)}
+#list{overflow:auto;border-right:1px solid var(--line)}
+.row{padding:9px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+.row:hover{background:var(--side)}
+.row.on{background:var(--sel)}
+.row .top{display:flex;justify-content:space-between;gap:8px}
+.row .who{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .when{color:var(--mut);font-size:12px;white-space:nowrap}
+.row .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .snip{color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.more{display:block;margin:12px auto}
+#view{overflow:auto;padding:18px 24px}
+#view h2{font-size:20px;margin:0 0 10px;overflow-wrap:anywhere}
+.hdr{font-size:13px;color:var(--mut);margin-bottom:12px}
+.hdr div{margin:1px 0;overflow-wrap:anywhere}.hdr b{color:var(--fg);font-weight:600}
+.chips span{display:inline-block;background:var(--chip);border-radius:10px;padding:1px 8px;margin:2px 4px 2px 0;font-size:12px}
+.atts{margin:10px 0;padding:8px 10px;background:var(--side);border-radius:8px;font-size:13px}
+.atts a{color:var(--acc);margin-right:10px;overflow-wrap:anywhere}
+.body{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;margin-top:12px}
+.body .q{color:var(--mut)}
+.body a{color:var(--acc)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
+.tools a{color:var(--acc);font-size:13px}
+.empty{color:var(--mut);padding:30px;text-align:center}
+mark{background:#fde68a;color:inherit;border-radius:2px}
+.help{font-size:12px;color:var(--mut);padding:4px 14px 12px}
+.back{display:none}
+@media (max-width:900px){main{grid-template-columns:1fr}nav{display:none}#view{display:none}body.reading #list{display:none}body.reading #view{display:block}.back{display:inline-block}}
+</style>
+</head>
+<body>
+<header>
+  <h1 title="{{TITLE}}">{{TITLE}}</h1>
+  <input id="q" type="search" placeholder="Search mail: words, &quot;exact phrase&quot;, from:anna, has:attachment, after:2020-01-01" autocomplete="off" aria-label="Search mail">
+  <select id="sort" aria-label="Sort"><option value="new">Newest first</option><option value="old">Oldest first</option></select>
+  <span class="stats" id="count">{{STATS}}</span>
+</header>
+<main>
+  <nav id="side" aria-label="Filters"></nav>
+  <div id="list" role="list"></div>
+  <article id="view"><div class="empty">Select an email to read it.</div></article>
+</main>
+<script type="application/json" id="data">{{DATA}}</script>
+<script>
+(function(){
+"use strict";
+var D=JSON.parse(document.getElementById("data").textContent).messages;
+// row: [num, iso, shown, from, to, cc, subject, labels, thread, atts, body, page]
+var byNum={},threads={},labels={},years={},people={};
+D.forEach(function(r){
+  byNum[r[0]]=r;(threads[r[8]]=threads[r[8]]||[]).push(r[0]);
+  r[7].forEach(function(l){labels[l]=(labels[l]||0)+1});
+  var y=r[1]?r[1].slice(0,4):"No date";years[y]=(years[y]||0)+1;
+  var f=r[3][0];if(f){var k=(f[1]||f[0]).toLowerCase();people[k]=people[k]||{n:f[0]||f[1],c:0};people[k].c++;}
+});
+var hay=function(r){if(!r._h){r._h=[r[6],ppl(r[3]),ppl(r[4]),ppl(r[5]),r[9].map(function(a){return a[0]}).join(" "),r[10]].join("\n").toLowerCase();}return r._h};
+function ppl(a){return a.map(function(p){return p[0]+" "+p[1]}).join(", ")}
+function who(a){return a.map(function(p){return p[0]&&p[1]&&p[0]!==p[1]?p[0]+" <"+p[1]+">":(p[1]||p[0])}).join(", ")}
+function el(t,c,txt){var e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e}
+var state={facet:null,limit:300,sel:null};
+
+function parse(q){
+  var out={terms:[],neg:[],from:[],to:[],subject:[],label:[],att:false,before:null,after:null,year:null};
+  var re=/(-?)(?:(\w+):)?(?:"([^"]*)"|(\S+))/g,m;
+  while((m=re.exec(q))){
+    var key=(m[2]||"").toLowerCase(),val=(m[3]!=null?m[3]:m[4]||"").toLowerCase();
+    if(!val)continue;
+    if(key==="folder")key="label";if(key==="from"||key==="to"||key==="subject"||key==="label")out[key].push(val);
+    else if(key==="has"&&/^attach/.test(val))out.att=true;
+    else if(key==="before")out.before=val;else if(key==="after")out.after=val;
+    else{var t=key?key+":"+val:val;(m[1]?out.neg:out.terms).push(t);}
+  }
+  return out;
+}
+function match(r,p){
+  if(state.facet){var f=state.facet;if(f.k==="label"&&r[7].indexOf(f.v)<0)return false;
+    if(f.k==="year"&&(r[1]?r[1].slice(0,4):"No date")!==f.v)return false;
+    if(f.k==="from"&&(r[3][0]?(r[3][0][1]||r[3][0][0]).toLowerCase():"")!==f.v)return false;
+    if(f.k==="att"&&!r[9].length)return false;}
+  if(p.att&&!r[9].length)return false;
+  if(p.after&&(!r[1]||r[1].slice(0,10)<p.after))return false;
+  if(p.before&&(!r[1]||r[1].slice(0,10)>=p.before))return false;
+  var i;
+  for(i=0;i<p.from.length;i++)if(ppl(r[3]).toLowerCase().indexOf(p.from[i])<0)return false;
+  for(i=0;i<p.to.length;i++)if((ppl(r[4])+" "+ppl(r[5])).toLowerCase().indexOf(p.to[i])<0)return false;
+  for(i=0;i<p.subject.length;i++)if(r[6].toLowerCase().indexOf(p.subject[i])<0)return false;
+  for(i=0;i<p.label.length;i++){var ok=false;for(var j=0;j<r[7].length;j++)if(r[7][j].toLowerCase().indexOf(p.label[i])>=0)ok=true;if(!ok)return false;}
+  var h=hay(r);
+  for(i=0;i<p.terms.length;i++)if(h.indexOf(p.terms[i])<0)return false;
+  for(i=0;i<p.neg.length;i++)if(h.indexOf(p.neg[i])>=0)return false;
+  return true;
+}
+var results=[];
+function run(){
+  var p=parse(document.getElementById("q").value);state.p=p;
+  results=D.filter(function(r){return match(r,p)});
+  var desc=document.getElementById("sort").value==="new";
+  results.sort(function(a,b){if(!a[1]&&!b[1])return a[0]-b[0];if(!a[1])return 1;if(!b[1])return -1;return desc?(a[1]<b[1]?1:a[1]>b[1]?-1:0):(a[1]<b[1]?-1:a[1]>b[1]?1:0)});
+  state.limit=300;drawList();
+  document.getElementById("count").textContent=results.length.toLocaleString()+" of "+D.length.toLocaleString()+" emails";
+}
+function drawList(){
+  var L=document.getElementById("list");L.textContent="";
+  if(!results.length){L.appendChild(el("div","empty","No emails match."));return}
+  results.slice(0,state.limit).forEach(function(r){
+    var d=el("div","row"+(state.sel===r[0]?" on":""));d.setAttribute("role","listitem");d.tabIndex=0;
+    var top=el("div","top");top.appendChild(el("span","who",r[3].length?(r[3][0][0]||r[3][0][1]):"(no sender)"));
+    top.appendChild(el("span","when",(r[9].length?"\uD83D\uDCCE ":"")+(r[2]?r[2].slice(0,10):"")));
+    d.appendChild(top);d.appendChild(el("div","sub",r[6]||"(no subject)"));
+    d.appendChild(el("div","snip",r[10].slice(0,160).replace(/\s+/g," ")));
+    d.onclick=function(){open(r[0])};d.onkeydown=function(e){if(e.key==="Enter")open(r[0])};
+    L.appendChild(d);
+  });
+  if(results.length>state.limit){var b=el("button","more","Show more ("+(results.length-state.limit).toLocaleString()+" left)");b.onclick=function(){state.limit+=500;drawList()};L.appendChild(b)}
+}
+var URLRE=/\bhttps?:\/\/[^\s<>"')\]]+/g;
+function addText(parent,text,terms){
+  // linkify http(s) URLs and highlight search words, using text nodes only (no HTML from the email is ever parsed)
+  var last=0,m;URLRE.lastIndex=0;
+  while((m=URLRE.exec(text))){hl(parent,text.slice(last,m.index),terms);var a=el("a",null,m[0]);a.href=m[0];a.rel="noopener noreferrer";a.target="_blank";parent.appendChild(a);last=m.index+m[0].length}
+  hl(parent,text.slice(last),terms);
+}
+function hl(parent,text,terms){
+  if(!terms.length){parent.appendChild(document.createTextNode(text));return}
+  var low=text.toLowerCase(),i=0;
+  while(i<text.length){var best=-1,len=0;terms.forEach(function(t){var k=low.indexOf(t,i);if(k>=0&&(best<0||k<best)){best=k;len=t.length}});
+    if(best<0){parent.appendChild(document.createTextNode(text.slice(i)));break}
+    parent.appendChild(document.createTextNode(text.slice(i,best)));parent.appendChild(el("mark",null,text.slice(best,best+len)));i=best+len}
+}
+function open(num){
+  var r=byNum[num];if(!r)return;state.sel=num;
+  document.querySelectorAll(".row.on").forEach(function(x){x.classList.remove("on")});
+  var V=document.getElementById("view");V.textContent="";V.scrollTop=0;
+  var back=el("button","back","\u2190 Back");back.onclick=function(){document.body.classList.remove("reading")};V.appendChild(back);
+  V.appendChild(el("h2",null,r[6]||"(no subject)"));
+  var H=el("div","hdr");
+  [["From",who(r[3])],["To",who(r[4])],["Cc",who(r[5])],["Date",r[2]||"(no date)"]].forEach(function(x){if(!x[1])return;var d=el("div");d.appendChild(el("b",null,x[0]+": "));d.appendChild(document.createTextNode(x[1]));H.appendChild(d)});
+  if(r[7].length){var c=el("div","chips");r[7].forEach(function(l){c.appendChild(el("span",null,l))});H.appendChild(c)}
+  V.appendChild(H);
+  var T=el("div","tools"),t=threads[r[8]]||[];
+  if(t.length>1){var pos=t.indexOf(num);T.appendChild(el("span","stats","Message "+(pos+1)+" of "+t.length+" in this conversation"));
+    if(pos>0){var pa=el("a",null,"\u2190 Earlier");pa.href="#m="+t[pos-1];T.appendChild(pa)}
+    if(pos<t.length-1){var na=el("a",null,"Later \u2192");na.href="#m="+t[pos+1];T.appendChild(na)}}
+  if(r[11]){var pr=el("a",null,"Printable conversation / Save as PDF");pr.href=r[11];pr.target="_blank";pr.rel="noopener";T.appendChild(pr)}
+  V.appendChild(T);
+  if(r[9].length){var A=el("div","atts");A.appendChild(document.createTextNode("\uD83D\uDCCE "));
+    r[9].forEach(function(a){if(a[1]){var l=el("a",null,a[0]);l.href=a[1];l.target="_blank";l.rel="noopener";A.appendChild(l)}else A.appendChild(el("span",null,a[0]+" "))});V.appendChild(A)}
+  var B=el("div","body"),terms=(state.p?state.p.terms:[]).filter(function(x){return x.indexOf(":")<0});
+  if(!r[10])B.appendChild(el("span","stats","(no text)"));
+  r[10].split("\n").forEach(function(line,i){if(i)B.appendChild(document.createTextNode("\n"));
+    if(/^\s*>/.test(line)){var s=el("span","q");addText(s,line,terms);B.appendChild(s)}else addText(B,line,terms)});
+  V.appendChild(B);
+  document.body.classList.add("reading");
+  if(location.hash!=="#m="+num)history.replaceState(null,"","#m="+num);
+  var idx=-1;for(var n=0;n<results.length;n++)if(results[n][0]===num){idx=n;break}
+  if(idx>=state.limit)state.limit=idx+100;
+  drawList();
+  var on=document.querySelector(".row.on");if(on)on.scrollIntoView({block:"nearest"});
+}
+function facet(k,v,a){
+  var same=state.facet&&state.facet.k===k&&state.facet.v===v;state.facet=same?null:{k:k,v:v};
+  document.querySelectorAll("nav a.on").forEach(function(x){x.classList.remove("on")});if(!same)a.classList.add("on");run();
+}
+function side(){
+  var S=document.getElementById("side");
+  function group(title,items,k){if(!items.length)return;S.appendChild(el("h2",null,title));items.forEach(function(it){var a=el("a");a.appendChild(el("span",null,it[2]||it[0]));a.appendChild(el("span",null,it[1].toLocaleString()));a.onclick=function(){facet(k,it[0],a)};S.appendChild(a)})}
+  var natt=D.filter(function(r){return r[9].length}).length;
+  if(natt)group("Show",[["att",natt,"With attachments"]],"att");
+  group("Folders",Object.keys(labels).sort(function(a,b){return labels[b]-labels[a]}).map(function(l){return[l,labels[l]]}),"label");
+  group("Years",Object.keys(years).sort().reverse().map(function(y){return[y,years[y]]}),"year");
+  group("Top senders",Object.keys(people).sort(function(a,b){return people[b].c-people[a].c}).slice(0,25).map(function(k){return[k,people[k].c,people[k].n]}),"from");
+  S.appendChild(el("div","help","Search tips: from:name to:name subject:word folder:name has:attachment after:2021-01-01 before:2022-01-01 \"exact phrase\" -exclude. Keys j / k move through the list; / jumps to search. Link to a search with index.html#q=your+words."));
+}
+var timer;document.getElementById("q").addEventListener("input",function(){clearTimeout(timer);timer=setTimeout(run,150)});
+document.getElementById("sort").onchange=run;
+document.addEventListener("keydown",function(e){if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT")return;
+  if(e.key==="/"){e.preventDefault();document.getElementById("q").focus();return}
+  if(e.key!=="j"&&e.key!=="k")return;var i=-1;for(var n=0;n<results.length;n++)if(results[n][0]===state.sel)i=n;
+  var nx=results[Math.max(0,Math.min(results.length-1,i+(e.key==="j"?1:-1)))];if(nx){if(results.indexOf(nx)>=state.limit){state.limit+=500}open(nx[0])}});
+window.addEventListener("hashchange",function(){var m=/^#m=(\d+)$/.exec(location.hash);if(m)open(+m[1])});
+var q0=/^#q=(.*)$/.exec(location.hash);if(q0){try{document.getElementById("q").value=decodeURIComponent(q0[1])}catch(e){}}
+side();run();
+var m0=/^#m=(\d+)$/.exec(location.hash);if(m0)open(+m0[1]);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+From - Tue Oct 08 14:22:00 2024
+X-Mozilla-Status: 0001
+Message-ID: <tb-1@example.com>
+Date: Tue, 8 Oct 2024 14:22:00 -0400
+From: Dana Lee <dana@example.com>
+To: avery@example.com
+Subject: Invoice October
+Content-Type: text/plain; charset=utf-8
+
+Invoice for October is ready.
+
+From - Wed Oct 09 09:00:00 2024
+X-Mozilla-Status: 0001
+Message-ID: <tb-2@example.com>
+In-Reply-To: <tb-1@example.com>
+Date: Wed, 9 Oct 2024 09:00:00 -0400
+From: avery@example.com
+To: Dana Lee <dana@example.com>
+Subject: Re: Invoice October
+Content-Type: text/plain; charset=utf-8
+
+Paid, thanks.

@@ -1,0 +1,18 @@
+{
+  "name": "msg-file-viewer",
+  "owner": {
+    "name": "Lorch Labs LLC",
+    "url": "https://lorchlabs.com"
+  },
+  "metadata": {
+    "description": "MSG file viewer skill: open Outlook .msg, winmail.dat, .olm and .pst files without Outlook, convert MSG to PDF and CSV, extract attachments."
+  },
+  "plugins": [
+    {
+      "name": "msg-file-viewer",
+      "source": "./",
+      "version": "1.0.0",
+      "description": "Open, search and convert Outlook .msg, winmail.dat, .olm and .pst/.ost files with tested scripts: searchable offline viewer, MSG to PDF, Outlook to CSV/Excel, every attachment saved."
+    }
+  ]
+}
