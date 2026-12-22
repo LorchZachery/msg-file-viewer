@@ -25,12 +25,15 @@ DELETED = ("deleted items", "trash", "deleted messages", "junk email", "junk e-m
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("inputs", nargs="+", help=".msg, winmail.dat, .olm, .pst/.ost, .eml or .mbox files, .zip files of them, or folders")
+    ap.add_argument("inputs", nargs="*", help=".msg, winmail.dat, .olm, .pst/.ost, .eml or .mbox files, .zip files of them, or folders")
     ap.add_argument("--top", type=int, default=10, help="how many top senders/labels to list (default 10)")
     ap.add_argument("--json", action="store_true", help="print JSON instead of markdown")
     mk.add_filter_args(ap)
     args = ap.parse_args(argv)
     mk.stdout_utf8()
+    if not args.inputs:
+        import find_files
+        return find_files.main(["--json"] if args.json else [])
 
     stats = {}
     senders = collections.Counter()
@@ -208,4 +211,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    for _s in (sys.stdout, sys.stderr):  # Windows pipes default to cp1252, which can't print emoji
+        if hasattr(_s, "reconfigure"):
+            _s.reconfigure(encoding="utf-8", errors="replace")
     sys.exit(main())

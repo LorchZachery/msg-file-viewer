@@ -5,7 +5,7 @@ license: MIT
 compatibility: Python 3.9+ standard library. Works offline; no Outlook, no account, no upload. PDFs use Chrome, Edge or Chromium if installed, else a built-in writer.
 metadata:
   author: Lorch Labs LLC
-  version: "1.0.1"
+  version: "1.1.0"
 ---
 
 # MSG File Viewer
@@ -23,7 +23,9 @@ Open, search and convert Outlook files (.msg, winmail.dat, .olm, .pst, .ost, plu
 
 ## Running the scripts
 
-Scripts are in `scripts/` next to this file and need only Python 3.9+. Paths are relative to this skill's folder, for example `python3 scripts/info.py ~/Downloads/report.msg`. Every script has `--help`, prints a markdown report by default and JSON with `--json`. Exit code 0 is success; 1 is bad input (the message says why); 2 is a mistyped option (argparse prints usage).
+Scripts are in `scripts/` next to this file and need only Python 3.9+. Paths are relative to this skill's folder, for example `python3 scripts/info.py ~/Downloads/report.msg`. Every script has `--help`, prints a markdown report by default and JSON with `--json`. Exit code 0 is success; 1 is bad input (the message says why); 2 is a mistyped option (argparse prints usage). On Windows, use `py` (or `python`) if `python3` isn't found.
+
+**The user didn't say where the file is?** Don't ask for a path. Run `info.py` with no file (or `find_files.py`, with a folder to look in another place): it lists the likely files in Downloads, Desktop and Documents, newest first, with the next command. Name the one you are about to use, so the user can say if it's the wrong one. It reads only file names and the names inside zips.
 
 Inputs: `.msg` files, `winmail.dat` (also `ATT00001.dat` or any TNEF file), `.olm` archives, `.pst` and `.ost` data files, `.eml` and `.mbox` files, a `.zip` of any of these, or a folder (everything inside). Several inputs can be combined; the CSV's `source_file` column says which file each email came from, and `--dedupe` skips repeated copies. A winmail.dat inside an email is opened automatically.
 
